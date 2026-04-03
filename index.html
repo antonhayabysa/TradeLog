@@ -205,6 +205,19 @@ body{font-family:'JetBrains Mono',monospace;background:var(--bg);color:var(--tex
 .lb img{max-width:93vw;max-height:89vh;border-radius:var(--radius)}
 .lb-close{position:absolute;top:14px;right:14px;width:34px;height:34px;border-radius:50%;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.2);color:#fff;cursor:pointer;font-size:17px;display:flex;align-items:center;justify-content:center}
 
+/* ── SUMMARY BAR ── */
+.summary-bar{display:flex;gap:8px;padding:10px 22px;border-bottom:1px solid var(--border);flex-shrink:0;flex-wrap:wrap;align-items:center}
+.sum-item{display:flex;align-items:center;gap:6px;background:var(--bg3);border:1px solid var(--border);border-radius:6px;padding:5px 10px}
+.sum-lbl{font-size:9px;color:var(--text3);text-transform:uppercase;letter-spacing:.5px}
+.sum-val{font-size:13px;font-weight:700;font-family:'Syne',sans-serif}
+.sum-val.g{color:var(--green)}.sum-val.r{color:var(--red)}.sum-val.a{color:var(--accent)}.sum-val.p{color:var(--purple)}
+.sum-div{width:1px;height:20px;background:var(--border);flex-shrink:0}
+
+/* ── ROW DELETE ── */
+.row-del{opacity:0;padding:3px 7px;border-radius:4px;border:1px solid var(--red);background:rgba(255,56,96,.07);color:var(--red);font-size:10px;cursor:pointer;transition:var(--transition);white-space:nowrap}
+.ttable tr:hover .row-del{opacity:1}
+.row-del:hover{background:rgba(255,56,96,.18)}
+
 /* ── TOAST ── */
 .toast{position:fixed;bottom:18px;right:18px;z-index:9999;background:var(--bg4);border:1px solid var(--border2);border-radius:var(--radius);padding:10px 15px;font-size:12px;display:flex;align-items:center;gap:7px;transform:translateY(80px);opacity:0;transition:.28s ease;max-width:260px;box-shadow:var(--shadow)}
 .toast.show{transform:translateY(0);opacity:1}.toast.ok{border-color:var(--green2)}.toast.err{border-color:var(--red2)}
@@ -266,6 +279,18 @@ body{font-family:'JetBrains Mono',monospace;background:var(--bg);color:var(--tex
           <select class="fsel" id="f-out" onchange="renderTable()"><option value="" data-i18n-opt="f_result"></option><option value="Win">Win</option><option value="Loss">Loss</option><option value="BE">Break Even</option></select>
           <select class="fsel" id="f-ses" onchange="renderTable()"><option value="" data-i18n-opt="f_session"></option><option>Asia</option><option>London</option><option>New York</option></select>
         </div>
+        <div class="summary-bar" id="summaryBar" style="display:none">
+          <div class="sum-item"><div class="sum-lbl" data-i18n="stat_trades"></div><div class="sum-val a" id="sum-tot">–</div></div>
+          <div class="sum-div"></div>
+          <div class="sum-item"><div class="sum-lbl">Win Rate</div><div class="sum-val g" id="sum-wr">–</div></div>
+          <div class="sum-item"><div class="sum-lbl">Win</div><div class="sum-val g" id="sum-win">–</div></div>
+          <div class="sum-item"><div class="sum-lbl">Loss</div><div class="sum-val r" id="sum-loss">–</div></div>
+          <div class="sum-div"></div>
+          <div class="sum-item"><div class="sum-lbl">Avg R:R</div><div class="sum-val a" id="sum-rr">–</div></div>
+          <div class="sum-item"><div class="sum-lbl">P&L $</div><div class="sum-val" id="sum-pnl">–</div></div>
+          <div class="sum-div"></div>
+          <div class="sum-item"><div class="sum-lbl" data-i18n="stat_plan"></div><div class="sum-val p" id="sum-plan">–</div></div>
+        </div>
         <div class="table-wrap">
           <div class="empty-st" id="emptyState"><div class="empty-ic">📋</div><h3 data-i18n="empty_h"></h3><p data-i18n="empty_p"></p></div>
           <table class="ttable" id="tradesTable" style="display:none">
@@ -273,7 +298,7 @@ body{font-family:'JetBrains Mono',monospace;background:var(--bg);color:var(--tex
               <th>#</th><th data-i18n="th_open"></th><th data-i18n="th_close"></th><th data-i18n="th_dur"></th>
               <th data-i18n="th_pair"></th><th data-i18n="th_ses"></th><th data-i18n="th_dir"></th>
               <th data-i18n="th_setup"></th><th>R:R</th><th data-i18n="th_pips"></th>
-              <th>P&L $</th><th data-i18n="th_result"></th><th data-i18n="th_plan"></th>
+              <th>P&L $</th><th data-i18n="th_result"></th><th data-i18n="th_plan"></th><th></th>
             </tr></thead>
             <tbody id="tradesBody"></tbody>
           </table>
@@ -572,133 +597,184 @@ en:{
 }};
 
 // ══════════════════════════════════════
+
+// ══════════════════════════════════════
 // STATE
 // ══════════════════════════════════════
-let trades=[], cId=null, cPsy={}, cImgs=[], cDir='', cOut='';
-let lang='uk';
-const KEY='tradelog_v4';
+let trades = [], cId = null, cPsy = {}, cImgs = [], cDir = '', cOut = '';
+let lang = 'uk';
+const KEY = 'tradelog_v4';
 
-function t(k){ return (T[lang]||T.uk)[k]||(T.uk[k])||k; }
+function t(k){ return (T[lang]||T.uk)[k] || T.uk[k] || k; }
 
 // ══════════════════════════════════════
 // I18N
 // ══════════════════════════════════════
 function setLang(l){
-  lang=l; localStorage.setItem('tl_lang',l);
-  document.documentElement.lang=l;
-  document.querySelectorAll('.lang-btn').forEach(b=>{
-    const c=b.textContent.toLowerCase(); b.classList.toggle('active',c===(l==='uk'?'ua':l));
+  lang = l;
+  localStorage.setItem('tl_lang', l);
+  document.documentElement.lang = l;
+  document.querySelectorAll('.lang-btn').forEach(b => {
+    b.classList.toggle('active', b.textContent.toLowerCase() === (l==='uk'?'ua':l));
   });
   applyI18n(); buildDaySel(); renderSb(); renderTable();
   if(document.getElementById('view-stats').classList.contains('active')) renderStats();
 }
 
 function applyI18n(){
-  document.querySelectorAll('[data-i18n]').forEach(el=>{ el.textContent=t(el.getAttribute('data-i18n')); });
-  document.querySelectorAll('[data-i18n-opt]').forEach(el=>{ el.textContent=t(el.getAttribute('data-i18n-opt')); });
-  document.querySelectorAll('[data-i18n-ph]').forEach(el=>{ el.placeholder=t(el.getAttribute('data-i18n-ph')); });
-  // rebuild trend select with translated options
-  const ts=document.getElementById('f-trend'); if(ts) buildTrendSel(ts.value||'');
+  document.querySelectorAll('[data-i18n]').forEach(el => el.textContent = t(el.getAttribute('data-i18n')));
+  document.querySelectorAll('[data-i18n-opt]').forEach(el => el.textContent = t(el.getAttribute('data-i18n-opt')));
+  document.querySelectorAll('[data-i18n-ph]').forEach(el => el.placeholder = t(el.getAttribute('data-i18n-ph')));
+  const ts = document.getElementById('f-trend');
+  if(ts){ const cur = ts.value; buildTrendSel(); ts.value = cur; }
 }
 
 function buildDaySel(){
-  const s=document.getElementById('f-day'); if(!s)return;
-  const v=s.value; s.innerHTML=t('days').map(d=>`<option>${d}</option>`).join(''); s.value=v;
+  const s = document.getElementById('f-day'); if(!s) return;
+  const cur = s.value;
+  s.innerHTML = t('days').map(d => `<option>${d}</option>`).join('');
+  if(cur) s.value = cur;
 }
 
-function buildTrendSel(cur){
-  const s=document.getElementById('f-trend'); if(!s)return;
-  s.innerHTML=`<option value="">${t('opt_trend')}</option><option value="↑">${t('opt_bull')}</option><option value="↓">${t('opt_bear')}</option><option value="↔">${t('opt_side')}</option>`;
-  if(cur) s.value=cur;
+function buildTrendSel(){
+  const s = document.getElementById('f-trend'); if(!s) return;
+  const cur = s.value;
+  s.innerHTML = `<option value="">${t('opt_trend')}</option><option value="↑">${t('opt_bull')}</option><option value="↓">${t('opt_bear')}</option><option value="↔">${t('opt_side')}</option>`;
+  if(cur) s.value = cur;
 }
 
 // ══════════════════════════════════════
 // INIT
 // ══════════════════════════════════════
 function init(){
-  try{ trades=JSON.parse(localStorage.getItem(KEY)||'[]'); }catch(e){ trades=[]; }
-  const theme=localStorage.getItem('tl_theme')||'dark';
-  document.documentElement.setAttribute('data-theme',theme);
-  document.getElementById('themeBtn').textContent=theme==='dark'?'☀':'🌙';
-  lang=localStorage.getItem('tl_lang')||'uk';
-  document.querySelectorAll('.lang-btn').forEach(b=>{
-    b.classList.toggle('active',b.textContent.toLowerCase()===(lang==='uk'?'ua':lang));
+  try{ trades = JSON.parse(localStorage.getItem(KEY) || '[]'); } catch(e){ trades = []; }
+
+  const theme = localStorage.getItem('tl_theme') || 'dark';
+  document.documentElement.setAttribute('data-theme', theme);
+  document.getElementById('themeBtn').textContent = theme === 'dark' ? '☀' : '🌙';
+
+  lang = localStorage.getItem('tl_lang') || 'uk';
+  document.querySelectorAll('.lang-btn').forEach(b => {
+    b.classList.toggle('active', b.textContent.toLowerCase() === (lang==='uk'?'ua':lang));
   });
-  applyI18n(); buildDaySel(); setDefaultDT(); renderSb(); renderTable();
+
+  applyI18n();
+  buildDaySel();
+  setDefaultDT();
+  renderSb();
+  renderTable();
 }
 
 function setDefaultDT(){
-  const now=new Date(); now.setMinutes(now.getMinutes()-now.getTimezoneOffset());
-  const v=now.toISOString().slice(0,16);
-  const o=document.getElementById('f-open'); if(o&&!o.value) o.value=v;
-  const s=document.getElementById('f-day');
-  if(s){ const d=t('days'); const i=new Date().getDay(); s.value=d[i===0?6:i-1]; }
+  const now = new Date();
+  now.setMinutes(now.getMinutes() - now.getTimezoneOffset());
+  const v = now.toISOString().slice(0,16);
+  const o = document.getElementById('f-open');
+  if(o && !o.value) o.value = v;
+  const s = document.getElementById('f-day');
+  if(s){ const d = t('days'); const i = new Date().getDay(); s.value = d[i===0?6:i-1]; }
 }
 
-function persist(){ localStorage.setItem(KEY,JSON.stringify(trades)); renderSb(); renderTable(); }
+function persist(){
+  localStorage.setItem(KEY, JSON.stringify(trades));
+  renderSb();
+  renderTable();
+}
 
 // ══════════════════════════════════════
 // THEME
 // ══════════════════════════════════════
 function toggleTheme(){
-  const n=document.documentElement.getAttribute('data-theme')==='dark'?'light':'dark';
-  document.documentElement.setAttribute('data-theme',n);
-  document.getElementById('themeBtn').textContent=n==='dark'?'☀':'🌙';
-  localStorage.setItem('tl_theme',n);
+  const n = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+  document.documentElement.setAttribute('data-theme', n);
+  document.getElementById('themeBtn').textContent = n === 'dark' ? '☀' : '🌙';
+  localStorage.setItem('tl_theme', n);
 }
 
 // ══════════════════════════════════════
 // CALCS
 // ══════════════════════════════════════
 function calcDur(){
-  const o=document.getElementById('f-open').value, c=document.getElementById('f-close').value;
-  const el=document.getElementById('f-dur');
-  if(!o||!c){ el.value=''; return; }
-  const diff=new Date(c)-new Date(o);
-  if(diff<=0){ el.value=''; return; }
-  const h=Math.floor(diff/3600000), m=Math.floor((diff%3600000)/60000);
-  el.value=h>0?`${h}h ${m}m`:`${m}m`;
+  const o = document.getElementById('f-open').value;
+  const c = document.getElementById('f-close').value;
+  const el = document.getElementById('f-dur');
+  if(!o || !c){ el.value = ''; return; }
+  const diff = new Date(c) - new Date(o);
+  if(diff <= 0){ el.value = ''; return; }
+  const h = Math.floor(diff / 3600000);
+  const m = Math.floor((diff % 3600000) / 60000);
+  el.value = h > 0 ? `${h}h ${m}m` : `${m}m`;
 }
 
 function calcPips(){
-  const ep=parseFloat(document.getElementById('f-entry-px').value);
-  const xp=parseFloat(document.getElementById('f-exit-px').value);
-  const el=document.getElementById('f-pips');
-  if(!ep||!xp){ el.value=''; return; }
-  const instr=document.getElementById('f-instr').value||'EURUSD';
-  const isJPY=/JPY/.test(instr);
-  const mult=isJPY?100:10000;
-  const pips=Math.abs((xp-ep)*mult);
-  el.value=pips.toFixed(1);
+  const ep = parseFloat(document.getElementById('f-entry-px').value);
+  const xp = parseFloat(document.getElementById('f-exit-px').value);
+  const el = document.getElementById('f-pips');
+  if(!ep || !xp){ el.value = ''; calcProfit(); return; }
+  const instr = document.getElementById('f-instr').value || 'EURUSD';
+  // JPY pairs: 1 pip = 0.01; indices (NAS100, US30, GER40): 1 pip = 1 point
+  const isJPY = /JPY/.test(instr);
+  const isIndex = /NAS|US30|GER|DAX/.test(instr);
+  const mult = isJPY ? 100 : isIndex ? 1 : 10000;
+  el.value = Math.abs((xp - ep) * mult).toFixed(isIndex ? 0 : 1);
   calcProfit();
 }
 
 function calcProfit(){
-  const risk=parseFloat(document.getElementById('f-risk').value);
-  const dep=parseFloat(document.getElementById('f-deposit').value);
-  const rr=parseFloat(document.getElementById('f-rr').value);
-  const ru=document.getElementById('f-risk-usd');
-  const pu=document.getElementById('f-profit-usd');
-  if(risk&&dep){
-    const riskUsd=(dep*risk/100); ru.value='$'+riskUsd.toLocaleString('en',{maximumFractionDigits:0});
-    if(rr){ const profUsd=riskUsd*rr; pu.value='$'+profUsd.toLocaleString('en',{maximumFractionDigits:0}); }
-    else pu.value='';
-  } else { ru.value=''; pu.value=''; }
+  const risk = parseFloat(document.getElementById('f-risk').value);
+  const dep  = parseFloat(document.getElementById('f-deposit').value);
+  const rr   = parseFloat(document.getElementById('f-rr').value);
+  const ru = document.getElementById('f-risk-usd');
+  const pu = document.getElementById('f-profit-usd');
+  if(risk > 0 && dep > 0){
+    const riskUsd = dep * risk / 100;
+    ru.value = '$' + riskUsd.toLocaleString('en', {maximumFractionDigits: 0});
+    pu.value = rr > 0 ? '$' + (riskUsd * rr).toLocaleString('en', {maximumFractionDigits: 0}) : '';
+  } else {
+    ru.value = '';
+    pu.value = '';
+  }
 }
 
 // ══════════════════════════════════════
 // VIEWS
 // ══════════════════════════════════════
-function switchView(v){
-  document.querySelectorAll('.view').forEach(x=>x.classList.remove('active'));
-  document.querySelectorAll('.nav-btn').forEach(x=>x.classList.remove('active'));
-  document.getElementById('view-'+v).classList.add('active');
-  document.querySelector('[data-view="'+v+'"]').classList.add('active');
-  if(v==='stats') renderStats();
-  backToList();
+function activateJournalView(){
+  document.querySelectorAll('.view').forEach(x => x.classList.remove('active'));
+  document.querySelectorAll('.nav-btn').forEach(x => x.classList.remove('active'));
+  document.getElementById('view-journal').classList.add('active');
+  document.querySelector('[data-view="journal"]').classList.add('active');
 }
-function backToList(){ document.getElementById('sv-list').style.display='flex'; document.getElementById('sv-editor').style.display='none'; cId=null; }
-function showEditor(){ document.getElementById('sv-list').style.display='none'; document.getElementById('sv-editor').style.display='flex'; }
+
+function switchView(v){
+  document.querySelectorAll('.view').forEach(x => x.classList.remove('active'));
+  document.querySelectorAll('.nav-btn').forEach(x => x.classList.remove('active'));
+  document.getElementById('view-' + v).classList.add('active');
+  document.querySelector('[data-view="' + v + '"]').classList.add('active');
+  if(v === 'stats') renderStats();
+  if(v !== 'journal'){
+    // collapsing editor when leaving journal
+    document.getElementById('sv-list').style.display = 'flex';
+    document.getElementById('sv-editor').style.display = 'none';
+    cId = null;
+    renderSb();
+  }
+}
+
+function backToList(){
+  cId = null;
+  document.getElementById('sv-list').style.display = 'flex';
+  document.getElementById('sv-editor').style.display = 'none';
+  activateJournalView();
+  renderSb();
+  renderTable();
+}
+
+function showEditor(){
+  document.getElementById('sv-list').style.display = 'none';
+  document.getElementById('sv-editor').style.display = 'flex';
+}
+
 function toggleSidebar(){ document.getElementById('sidebar').classList.toggle('open'); }
 function toggleAcc(id){ document.getElementById(id).classList.toggle('open'); }
 
@@ -706,49 +782,109 @@ function toggleAcc(id){ document.getElementById(id).classList.toggle('open'); }
 // SIDEBAR
 // ══════════════════════════════════════
 function renderSb(){
-  const list=document.getElementById('tradeList');
-  const now=new Date(), ws=new Date(now);
-  ws.setDate(now.getDate()-(now.getDay()===0?6:now.getDay()-1)); ws.setHours(0,0,0,0);
-  const week=trades.filter(x=>new Date(x.open)>=ws);
-  const wins=week.filter(x=>x.outcome==='Win').length, tot=week.length;
-  const pnl=week.reduce((s,x)=>s+(parseFloat(x.pnlUsd)||0),0);
-  const plan=week.filter(x=>x.plan).length;
-  document.getElementById('sw-wr').textContent=tot?Math.round(wins/tot*100)+'%':'–';
-  document.getElementById('sw-tot').textContent=tot||'–';
-  const pnlEl=document.getElementById('sw-pnl');
-  pnlEl.textContent=pnl?'$'+Math.round(pnl).toLocaleString():'–';
-  pnlEl.className='sb-val '+(pnl>0?'g':pnl<0?'r':'p');
-  document.getElementById('sw-plan').textContent=tot?Math.round(plan/tot*100)+'%':'–';
-  if(!trades.length){ list.innerHTML=`<div class="sb-empty">${t('sb_empty').replace('\n','<br>')}</div>`; return; }
-  list.innerHTML=[...trades].sort((a,b)=>new Date(b.open)-new Date(a.open)).map(tr=>`
-    <div class="trade-item ${cId===tr.id?'sel':''}" onclick="openTrade('${tr.id}')">
-      <div class="ti-top"><span class="ti-num">#${tr.num}</span><span class="ti-pair">${tr.instr||'–'}</span><span class="ti-dir ${(tr.dir||'').toLowerCase()}">${tr.dir||'–'}</span></div>
-      <div class="ti-bot">
-        <span>${fmtDT(tr.open)}</span>
-        <span>${tr.session||''}</span>
-        <span class="ti-rr">${tr.rr?'1:'+tr.rr:''}</span>
-        <span class="ti-outcome">${oEmoji(tr.outcome)}</span>
-      </div>
-    </div>`).join('');
+  const list = document.getElementById('tradeList');
+  const now = new Date(), ws = new Date(now);
+  ws.setDate(now.getDate() - (now.getDay()===0 ? 6 : now.getDay()-1));
+  ws.setHours(0,0,0,0);
+  const week = trades.filter(x => new Date(x.open) >= ws);
+  const wins = week.filter(x => x.outcome === 'Win').length;
+  const tot = week.length;
+  const pnl = week.reduce((s,x) => s + (parseFloat(x.pnlUsd)||0), 0);
+  const plan = week.filter(x => x.plan).length;
+
+  document.getElementById('sw-wr').textContent = tot ? Math.round(wins/tot*100)+'%' : '–';
+  document.getElementById('sw-tot').textContent = tot || '–';
+  const pnlEl = document.getElementById('sw-pnl');
+  pnlEl.textContent = tot ? (pnl >= 0 ? '+' : '') + '$' + Math.round(pnl).toLocaleString() : '–';
+  pnlEl.className = 'sb-val ' + (pnl > 0 ? 'g' : pnl < 0 ? 'r' : 'a');
+  document.getElementById('sw-plan').textContent = tot ? Math.round(plan/tot*100)+'%' : '–';
+
+  if(!trades.length){
+    list.innerHTML = `<div class="sb-empty">${t('sb_empty').replace('\n','<br>')}</div>`;
+    return;
+  }
+  list.innerHTML = [...trades]
+    .sort((a,b) => new Date(b.open) - new Date(a.open))
+    .map(tr => `
+      <div class="trade-item ${cId===tr.id?'sel':''}" onclick="openTrade('${tr.id}')">
+        <div class="ti-top">
+          <span class="ti-num">#${tr.num}</span>
+          <span class="ti-pair">${tr.instr||'–'}</span>
+          <span class="ti-dir ${(tr.dir||'').toLowerCase()}">${tr.dir||'–'}</span>
+        </div>
+        <div class="ti-bot">
+          <span>${fmtDT(tr.open)}</span>
+          <span>${tr.session||''}</span>
+          <span class="ti-rr">${tr.rr ? '1:'+tr.rr : ''}</span>
+          <span>${oEmoji(tr.outcome)}</span>
+        </div>
+      </div>`).join('');
 }
-const oEmoji=o=>o==='Win'?'✅':o==='Loss'?'❌':o==='BE'?'⚖️':'';
-function fmtDT(d){ if(!d)return'–'; const dt=new Date(d); return dt.toLocaleDateString(lang==='en'?'en-US':'uk-UA',{day:'2-digit',month:'2-digit'})+' '+dt.toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'}); }
-function fmtDate(d){ if(!d)return'–'; return new Date(d).toLocaleDateString(lang==='en'?'en-US':'uk-UA',{day:'2-digit',month:'2-digit'}); }
-function fmtTime(d){ if(!d)return'–'; return new Date(d).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'}); }
+
+const oEmoji = o => o==='Win'?'✅':o==='Loss'?'❌':o==='BE'?'⚖️':'';
+
+function fmtDT(d){
+  if(!d) return '–';
+  const dt = new Date(d);
+  return dt.toLocaleDateString(lang==='en'?'en-US':'uk-UA',{day:'2-digit',month:'2-digit'})
+    + ' ' + dt.toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});
+}
+function fmtDate(d){
+  if(!d) return '–';
+  return new Date(d).toLocaleDateString(lang==='en'?'en-US':'uk-UA',{day:'2-digit',month:'2-digit'});
+}
+function fmtTime(d){
+  if(!d) return '–';
+  return new Date(d).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});
+}
 
 // ══════════════════════════════════════
 // TABLE
 // ══════════════════════════════════════
 function renderTable(){
-  const fp=document.getElementById('f-pair').value, fd=document.getElementById('f-dir').value;
-  const fo=document.getElementById('f-out').value, fs=document.getElementById('f-ses').value;
-  const filtered=[...trades].filter(x=>(!fp||x.instr===fp)&&(!fd||x.dir===fd)&&(!fo||x.outcome===fo)&&(!fs||x.session===fs))
-    .sort((a,b)=>new Date(b.open)-new Date(a.open));
-  document.getElementById('total-cnt').textContent=trades.length+' '+t('stat_trades').toLowerCase();
-  const es=document.getElementById('emptyState'), tb=document.getElementById('tradesTable');
-  if(!filtered.length){ es.style.display='flex'; tb.style.display='none'; return; }
-  es.style.display='none'; tb.style.display='table';
-  document.getElementById('tradesBody').innerHTML=filtered.map(tr=>`
+  const fp = document.getElementById('f-pair').value;
+  const fd = document.getElementById('f-dir').value;
+  const fo = document.getElementById('f-out').value;
+  const fs = document.getElementById('f-ses').value;
+  const filtered = [...trades]
+    .filter(x => (!fp||x.instr===fp) && (!fd||x.dir===fd) && (!fo||x.outcome===fo) && (!fs||x.session===fs))
+    .sort((a,b) => new Date(b.open) - new Date(a.open));
+
+  document.getElementById('total-cnt').textContent = trades.length + ' ' + t('stat_trades').toLowerCase();
+  const es = document.getElementById('emptyState');
+  const tb = document.getElementById('tradesTable');
+  const sb = document.getElementById('summaryBar');
+
+  if(!filtered.length){
+    es.style.display='flex'; tb.style.display='none'; sb.style.display='none';
+    return;
+  }
+  es.style.display = 'none';
+  tb.style.display = 'table';
+
+  // summary bar
+  const fWins = filtered.filter(x=>x.outcome==='Win').length;
+  const fLoss = filtered.filter(x=>x.outcome==='Loss').length;
+  const fTot = filtered.length;
+  const fWR = fTot ? Math.round(fWins/fTot*100) : 0;
+  const fPNL = filtered.reduce((s,x)=>s+(parseFloat(x.pnlUsd)||0),0);
+  const fRR = fTot ? (filtered.reduce((s,x)=>s+(parseFloat(x.rr)||0),0)/fTot).toFixed(1) : 0;
+  const fPlan = fTot ? Math.round(filtered.filter(x=>x.plan).length/fTot*100) : 0;
+
+  sb.style.display = 'flex';
+  document.getElementById('sum-tot').textContent = fTot;
+  document.getElementById('sum-wr').textContent = fWR + '%';
+  document.getElementById('sum-win').textContent = fWins;
+  document.getElementById('sum-loss').textContent = fLoss;
+  document.getElementById('sum-rr').textContent = '1:' + fRR;
+  const pnlEl = document.getElementById('sum-pnl');
+  pnlEl.textContent = (fPNL>=0?'+':'') + '$' + Math.abs(Math.round(fPNL)).toLocaleString();
+  pnlEl.className = 'sum-val ' + (fPNL > 0 ? 'g' : fPNL < 0 ? 'r' : 'a');
+  document.getElementById('sum-plan').textContent = fPlan + '%';
+
+  // rows
+  const delLabel = lang==='en'?'Delete':lang==='ru'?'Удалить':'Видалити';
+  document.getElementById('tradesBody').innerHTML = filtered.map(tr => `
     <tr onclick="openTrade('${tr.id}')">
       <td style="color:var(--text3)">${tr.num}</td>
       <td>${fmtDate(tr.open)}<br><span style="font-size:10px;color:var(--text3)">${fmtTime(tr.open)}</span></td>
@@ -758,11 +894,12 @@ function renderTable(){
       <td style="color:var(--text2)">${tr.session||'–'}</td>
       <td><span class="badge ${tr.dir==='Long'?'bl':'bs'}">${tr.dir||'–'}</span></td>
       <td style="max-width:140px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--text2)">${tr.setup||'–'}</td>
-      <td style="color:var(--accent)">${tr.rr?'1:'+tr.rr:'–'}</td>
-      <td>${tr.pips?tr.pips+'p':'–'}</td>
-      <td style="color:${(parseFloat(tr.pnlUsd)||0)>=0?'var(--green)':'var(--red)'}"><strong>${tr.pnlUsd?'$'+Math.round(tr.pnlUsd).toLocaleString():'–'}</strong></td>
-      <td>${tr.outcome?`<span class="badge ${tr.outcome==='Win'?'bw':tr.outcome==='Loss'?'bo':'bbe'}">${tr.outcome}</span>`:'–'}</td>
-      <td>${tr.plan?'<span class="badge bplan">✓</span>':'–'}</td>
+      <td style="color:var(--accent)">${tr.rr ? '1:'+tr.rr : '–'}</td>
+      <td>${tr.pips ? tr.pips+'p' : '–'}</td>
+      <td style="color:${(parseFloat(tr.pnlUsd)||0)>=0?'var(--green)':'var(--red)'}"><strong>${tr.pnlUsd != null ? (tr.pnlUsd>=0?'+':'')+'$'+Math.abs(Math.round(tr.pnlUsd)).toLocaleString() : '–'}</strong></td>
+      <td>${tr.outcome ? `<span class="badge ${tr.outcome==='Win'?'bw':tr.outcome==='Loss'?'bo':'bbe'}">${tr.outcome}</span>` : '–'}</td>
+      <td>${tr.plan ? '<span class="badge bplan">✓</span>' : '–'}</td>
+      <td><button class="row-del" onclick="event.stopPropagation();deleteById('${tr.id}')">🗑</button></td>
     </tr>`).join('');
 }
 
@@ -770,202 +907,439 @@ function renderTable(){
 // CRUD
 // ══════════════════════════════════════
 function newTrade(){
-  cId=null; cPsy={}; cImgs=[]; cDir=''; cOut='';
-  clearEd(); setDefaultDT();
-  document.getElementById('edTitle').textContent=t('new_trade');
-  document.getElementById('delBtn').style.display='none';
-  switchView('journal'); showEditor();
+  cId = null; cPsy = {}; cImgs = []; cDir = ''; cOut = '';
+  clearEd();
+  setDefaultDT();
+  document.getElementById('edTitle').textContent = t('new_trade');
+  document.getElementById('delBtn').style.display = 'none';
+  activateJournalView();
+  showEditor();
 }
 
 function clearEd(){
   ['f-open','f-close','f-dur','f-entry-px','f-exit-px','f-rr','f-risk','f-deposit',
    'f-risk-usd','f-profit-usd','f-pips','f-setup','f-notes',
-   'f-liq-ab','f-ltf-notes','f-sli','f-fvg','f-itf-notes','f-boss','f-flg','f-etf-notes',
-   'f-rev1','f-rev2'].forEach(id=>{ const el=document.getElementById(id); if(el) el.value=''; });
-  document.getElementById('f-plan').checked=false;
-  document.getElementById('f-trend').value='';
+   'f-liq-ab','f-ltf-notes','f-sli','f-fvg','f-itf-notes',
+   'f-boss','f-flg','f-etf-notes','f-rev1','f-rev2']
+  .forEach(id => { const el = document.getElementById(id); if(el) el.value = ''; });
+  document.getElementById('f-plan').checked = false;
+  const ts = document.getElementById('f-trend'); if(ts) ts.value = '';
   clearDirBtns(); clearOutBtns(); clearPsyBtns();
-  document.getElementById('imgWrap').innerHTML='';
-  applyI18n();
+  document.getElementById('imgWrap').innerHTML = '';
+  applyI18n(); // refresh placeholders after clear
 }
 
 function openTrade(id){
-  const tr=trades.find(x=>x.id===id); if(!tr)return;
-  cId=id; cPsy=tr.psy||{}; cImgs=tr.imgs||[]; cDir=tr.dir||''; cOut=tr.outcome||'';
+  const tr = trades.find(x => x.id === id);
+  if(!tr) return;
+
+  // set state FIRST before any rendering
+  cId = id;
+  cPsy = JSON.parse(JSON.stringify(tr.psy || {}));
+  cImgs = JSON.parse(JSON.stringify(tr.imgs || []));
+  cDir = tr.dir || '';
+  cOut = tr.outcome || '';
+
   clearEd();
-  const g=(id,v)=>{ const el=document.getElementById(id); if(el&&v!=null) el.value=v; };
-  g('f-open',tr.open); g('f-close',tr.close);
-  const ds=document.getElementById('f-day'); if(ds&&tr.day) ds.value=tr.day;
-  const is=document.getElementById('f-instr'); if(is&&tr.instr) is.value=tr.instr;
-  const ss=document.getElementById('f-session'); if(ss&&tr.session) ss.value=tr.session;
-  g('f-entry-px',tr.entryPx); g('f-exit-px',tr.exitPx);
-  g('f-rr',tr.rr); g('f-risk',tr.risk); g('f-deposit',tr.deposit);
-  g('f-setup',tr.setup); g('f-notes',tr.notes);
-  const ts=document.getElementById('f-trend'); if(ts&&tr.trend) ts.value=tr.trend;
-  g('f-liq-ab',tr.liqAB); g('f-ltf-notes',tr.ltfNotes);
-  g('f-sli',tr.sli); g('f-fvg',tr.fvg); g('f-itf-notes',tr.itfNotes);
-  g('f-boss',tr.boss); g('f-flg',tr.flg); g('f-etf-notes',tr.etfNotes);
-  g('f-rev1',tr.rev1); g('f-rev2',tr.rev2);
-  document.getElementById('f-plan').checked=!!tr.plan;
-  calcDur(); calcPips(); calcProfit();
-  if(tr.dir) setDir(tr.dir); if(tr.outcome) setOut(tr.outcome);
-  restorePsy(); renderImgs();
-  document.getElementById('edTitle').textContent=t('trade_n')+' #'+tr.num;
-  document.getElementById('delBtn').style.display='';
-  switchView('journal'); showEditor(); renderSb();
+
+  // fill form
+  const g = (fid, v) => { const el = document.getElementById(fid); if(el && v != null && v !== undefined) el.value = v; };
+  g('f-open', tr.open);
+  g('f-close', tr.close);
+  g('f-entry-px', tr.entryPx);
+  g('f-exit-px', tr.exitPx);
+  g('f-rr', tr.rr);
+  g('f-risk', tr.risk);
+  g('f-deposit', tr.deposit);
+  g('f-setup', tr.setup);
+  g('f-notes', tr.notes);
+  g('f-liq-ab', tr.liqAB);
+  g('f-ltf-notes', tr.ltfNotes);
+  g('f-sli', tr.sli);
+  g('f-fvg', tr.fvg);
+  g('f-itf-notes', tr.itfNotes);
+  g('f-boss', tr.boss);
+  g('f-flg', tr.flg);
+  g('f-etf-notes', tr.etfNotes);
+  g('f-rev1', tr.rev1);
+  g('f-rev2', tr.rev2);
+
+  const ds = document.getElementById('f-day'); if(ds && tr.day) ds.value = tr.day;
+  const is = document.getElementById('f-instr'); if(is && tr.instr) is.value = tr.instr;
+  const ss = document.getElementById('f-session'); if(ss && tr.session) ss.value = tr.session;
+  const ts = document.getElementById('f-trend'); if(ts && tr.trend) ts.value = tr.trend;
+  document.getElementById('f-plan').checked = !!tr.plan;
+
+  // recalculate computed fields
+  calcDur();
+  calcPips();
+  calcProfit();
+
+  // restore toggles
+  if(tr.dir) setDir(tr.dir);
+  if(tr.outcome) setOut(tr.outcome);
+  restorePsy();
+  renderImgs();
+
+  document.getElementById('edTitle').textContent = t('trade_n') + ' #' + tr.num;
+  document.getElementById('delBtn').style.display = '';
+
+  // show editor WITHOUT resetting cId
+  activateJournalView();
+  showEditor();
+  renderSb(); // highlight selected in sidebar
 }
 
 function saveTrade(){
-  const g=id=>{ const el=document.getElementById(id); return el?el.value:''; };
-  const pnlRaw=document.getElementById('f-profit-usd').value.replace(/[$,]/g,'');
-  const riskRaw=document.getElementById('f-risk-usd').value.replace(/[$,]/g,'');
-  const pips=document.getElementById('f-pips').value;
-  const tr={
-    id:cId||('t'+Date.now()),
-    num:cId?(trades.find(x=>x.id===cId)?.num):(trades.length+1),
-    open:g('f-open'),close:g('f-close'),dur:g('f-dur'),
-    day:document.getElementById('f-day').value,
-    instr:document.getElementById('f-instr').value,
-    session:document.getElementById('f-session').value,
-    entryPx:g('f-entry-px'),exitPx:g('f-exit-px'),
-    dir:cDir,rr:g('f-rr'),risk:g('f-risk'),deposit:g('f-deposit'),
-    riskUsd:parseFloat(riskRaw)||null,
-    pnlUsd:cOut==='Win'?(parseFloat(pnlRaw)||null):cOut==='Loss'?-(parseFloat(riskRaw)||0):0,
-    pips:pips||null,
-    setup:g('f-setup'),notes:g('f-notes'),plan:document.getElementById('f-plan').checked,
-    outcome:cOut,
-    trend:document.getElementById('f-trend').value,
-    liqAB:g('f-liq-ab'),ltfNotes:g('f-ltf-notes'),
-    sli:g('f-sli'),fvg:g('f-fvg'),itfNotes:g('f-itf-notes'),
-    boss:g('f-boss'),flg:g('f-flg'),etfNotes:g('f-etf-notes'),
-    rev1:g('f-rev1'),rev2:g('f-rev2'),
-    psy:cPsy,imgs:cImgs,
+  // Validate: need at least open time or instrument
+  const openVal = document.getElementById('f-open').value;
+  if(!openVal){
+    toast('⚠ ' + (lang==='en'?'Set open time first':lang==='ru'?'Укажите время открытия':'Вкажіть час відкриття'), 'err');
+    return;
+  }
+
+  const g = id => { const el = document.getElementById(id); return el ? el.value.trim() : ''; };
+  const pnlRaw = document.getElementById('f-profit-usd').value.replace(/[$,\s]/g,'');
+  const riskRaw = document.getElementById('f-risk-usd').value.replace(/[$,\s]/g,'');
+  const riskUsdNum = parseFloat(riskRaw) || null;
+  const profUsdNum = parseFloat(pnlRaw) || null;
+
+  // P&L: win = +profit, loss = -risk, be = 0, unknown = null
+  let pnlUsd = null;
+  if(cOut === 'Win' && profUsdNum) pnlUsd = profUsdNum;
+  else if(cOut === 'Loss' && riskUsdNum) pnlUsd = -riskUsdNum;
+  else if(cOut === 'BE') pnlUsd = 0;
+
+  const isNew = !cId;
+  const existingTrade = cId ? trades.find(x => x.id === cId) : null;
+
+  const tr = {
+    id: cId || ('t' + Date.now()),
+    num: existingTrade ? existingTrade.num : (trades.length + 1),
+    open: g('f-open'),
+    close: g('f-close'),
+    dur: g('f-dur'),
+    day: document.getElementById('f-day').value,
+    instr: document.getElementById('f-instr').value,
+    session: document.getElementById('f-session').value,
+    entryPx: g('f-entry-px'),
+    exitPx: g('f-exit-px'),
+    dir: cDir,
+    rr: g('f-rr'),
+    risk: g('f-risk'),
+    deposit: g('f-deposit'),
+    riskUsd: riskUsdNum,
+    pnlUsd: pnlUsd,
+    pips: g('f-pips') || null,
+    setup: g('f-setup'),
+    notes: g('f-notes'),
+    plan: document.getElementById('f-plan').checked,
+    outcome: cOut,
+    trend: document.getElementById('f-trend').value,
+    liqAB: g('f-liq-ab'),
+    ltfNotes: g('f-ltf-notes'),
+    sli: g('f-sli'),
+    fvg: g('f-fvg'),
+    itfNotes: g('f-itf-notes'),
+    boss: g('f-boss'),
+    flg: g('f-flg'),
+    etfNotes: g('f-etf-notes'),
+    rev1: g('f-rev1'),
+    rev2: g('f-rev2'),
+    psy: cPsy,
+    imgs: cImgs,
   };
-  if(cId){ const i=trades.findIndex(x=>x.id===cId); if(i>=0) trades[i]=tr; }
-  else{ trades.push(tr); cId=tr.id; document.getElementById('edTitle').textContent=t('trade_n')+' #'+tr.num; document.getElementById('delBtn').style.display=''; }
-  persist(); toast(t('toast_saved'),'ok');
+
+  if(isNew){
+    trades.push(tr);
+    cId = tr.id; // update state so further saves update, not duplicate
+    document.getElementById('edTitle').textContent = t('trade_n') + ' #' + tr.num;
+    document.getElementById('delBtn').style.display = '';
+  } else {
+    const idx = trades.findIndex(x => x.id === cId);
+    if(idx >= 0) trades[idx] = tr;
+  }
+
+  persist();
+  toast(t('toast_saved'), 'ok');
+  renderSb();
 }
 
 function deleteTrade(){
-  if(!cId||!confirm(t('confirm_del')))return;
-  trades=trades.filter(x=>x.id!==cId);
-  trades.sort((a,b)=>new Date(a.open)-new Date(b.open)).forEach((x,i)=>x.num=i+1);
-  persist(); backToList(); toast(t('toast_del'),'err');
+  if(!cId){ toast('⚠ No trade selected', 'err'); return; }
+  if(!confirm(t('confirm_del'))) return;
+  trades = trades.filter(x => x.id !== cId);
+  // renumber
+  trades
+    .sort((a,b) => new Date(a.open) - new Date(b.open))
+    .forEach((x,i) => x.num = i+1);
+  persist();
+  backToList();
+  toast(t('toast_del'), 'err');
+}
+
+function deleteById(id){
+  if(!confirm(t('confirm_del'))) return;
+  trades = trades.filter(x => x.id !== id);
+  trades.sort((a,b) => new Date(a.open)-new Date(b.open)).forEach((x,i) => x.num = i+1);
+  // if we were editing this trade, go back to list
+  if(cId === id){ cId = null; backToList(); }
+  persist();
+  toast(t('toast_del'), 'err');
 }
 
 // ══════════════════════════════════════
 // DIRECTION / OUTCOME / PSYCH
 // ══════════════════════════════════════
-function setDir(d){ cDir=d; clearDirBtns(); document.getElementById('dir-'+d.toLowerCase())?.classList.add('s'+d.toLowerCase()[0]); }
-function clearDirBtns(){ document.getElementById('dir-long')?.classList.remove('sl'); document.getElementById('dir-short')?.classList.remove('ss'); }
+function setDir(d){
+  cDir = d;
+  clearDirBtns();
+  const el = document.getElementById('dir-' + d.toLowerCase());
+  if(el) el.classList.add(d === 'Long' ? 'sl' : 'ss');
+}
+function clearDirBtns(){
+  document.getElementById('dir-long')?.classList.remove('sl');
+  document.getElementById('dir-short')?.classList.remove('ss');
+}
 
-function setOut(o){ cOut=o; clearOutBtns(); const m={Win:'out-win',Loss:'out-loss',BE:'out-be'}; if(m[o]) document.getElementById(m[o])?.classList.add(o.toLowerCase()); }
-function clearOutBtns(){ ['out-win','out-loss','out-be'].forEach(id=>document.getElementById(id)?.classList.remove('win','loss','be')); }
+function setOut(o){
+  cOut = o;
+  clearOutBtns();
+  const map = { Win:'out-win', Loss:'out-loss', BE:'out-be' };
+  if(map[o]) document.getElementById(map[o])?.classList.add(o.toLowerCase());
+}
+function clearOutBtns(){
+  ['out-win','out-loss','out-be'].forEach(id => document.getElementById(id)?.classList.remove('win','loss','be'));
+}
 
-const PSY_MAP={
-  anxiety:['py-anx-y','py-anx-n','ya','na'],greed:['py-grd-y','py-grd-n','ya','na'],
-  criteria:['py-cri-y','py-cri-n','ya','na'],fixated:['py-fix-y','py-fix-n','ya','na'],
-  closed:['py-cls-y','py-cls-n','oa','noa'],ready:['py-rdy-y','py-rdy-n','oa','noa'],
+const PSY_MAP = {
+  anxiety:  ['py-anx-y','py-anx-n','ya','na'],
+  greed:    ['py-grd-y','py-grd-n','ya','na'],
+  criteria: ['py-cri-y','py-cri-n','ya','na'],
+  fixated:  ['py-fix-y','py-fix-n','ya','na'],
+  closed:   ['py-cls-y','py-cls-n','oa','noa'],
+  ready:    ['py-rdy-y','py-rdy-n','oa','noa'],
 };
-function setPsy(k,v){ cPsy[k]=v; restorePsy(); }
+function setPsy(k,v){ cPsy[k] = v; restorePsy(); }
 function restorePsy(){
-  Object.entries(PSY_MAP).forEach(([k,[iy,in_,cy,cn]])=>{
-    const ey=document.getElementById(iy), en=document.getElementById(in_);
-    if(!ey||!en)return; ey.className='yn-btn'; en.className='yn-btn';
-    if(cPsy[k]==='y') ey.className='yn-btn '+cy;
-    if(cPsy[k]==='n') en.className='yn-btn '+cn;
+  Object.entries(PSY_MAP).forEach(([k,[iy,in_,cy,cn]]) => {
+    const ey = document.getElementById(iy);
+    const en = document.getElementById(in_);
+    if(!ey || !en) return;
+    ey.className = 'yn-btn'; en.className = 'yn-btn';
+    if(cPsy[k] === 'y') ey.className = 'yn-btn ' + cy;
+    if(cPsy[k] === 'n') en.className = 'yn-btn ' + cn;
   });
 }
-function clearPsyBtns(){ document.querySelectorAll('.yn-btn').forEach(b=>b.className='yn-btn'); }
+function clearPsyBtns(){ document.querySelectorAll('.yn-btn').forEach(b => b.className = 'yn-btn'); }
 
 // ══════════════════════════════════════
 // IMAGES
 // ══════════════════════════════════════
 function handleImgs(e){
-  Array.from(e.target.files).forEach(f=>{
-    const r=new FileReader(); r.onload=ev=>{ cImgs.push({src:ev.target.result,name:f.name}); renderImgs(); }; r.readAsDataURL(f);
-  }); e.target.value='';
+  Array.from(e.target.files).forEach(f => {
+    const r = new FileReader();
+    r.onload = ev => { cImgs.push({src: ev.target.result, name: f.name}); renderImgs(); };
+    r.readAsDataURL(f);
+  });
+  e.target.value = '';
 }
 function renderImgs(){
-  const w=document.getElementById('imgWrap'); if(!cImgs.length){ w.innerHTML=''; return; }
-  w.innerHTML=cImgs.map((img,i)=>`<div class="img-thumb" onclick="openLb('${img.src}')"><img src="${img.src}" alt=""><span class="img-tf">${guessTF(img.name)}</span><button class="img-del" onclick="event.stopPropagation();delImg(${i})">✕</button></div>`).join('');
+  const w = document.getElementById('imgWrap');
+  if(!cImgs.length){ w.innerHTML = ''; return; }
+  w.innerHTML = cImgs.map((img,i) => `
+    <div class="img-thumb" onclick="openLb('${img.src}')">
+      <img src="${img.src}" alt="">
+      <span class="img-tf">${guessTF(img.name)}</span>
+      <button class="img-del" onclick="event.stopPropagation();delImg(${i})">✕</button>
+    </div>`).join('');
 }
-function guessTF(n){ n=n.toLowerCase(); return /1m(?!5)|m1/.test(n)?'M1':/3m|m3/.test(n)?'M3':/5m|m5/.test(n)?'M5':/15m|m15/.test(n)?'M15':/h1|1h/.test(n)?'1H':/h4|4h/.test(n)?'4H':/day|1d|d1/.test(n)?'D':/week|1w/.test(n)?'W':'📊'; }
+function guessTF(n){
+  n = n.toLowerCase();
+  if(/m1[^5]|_m1\.|^m1$/.test(n)) return 'M1';
+  if(/m3|3m/.test(n)) return 'M3';
+  if(/m5|5m/.test(n)) return 'M5';
+  if(/m15|15m/.test(n)) return 'M15';
+  if(/h1|1h/.test(n)) return '1H';
+  if(/h4|4h/.test(n)) return '4H';
+  if(/day|_d_|1d|d1/.test(n)) return 'D';
+  if(/week|_w_|1w/.test(n)) return 'W';
+  if(/month|_mo/.test(n)) return 'M';
+  return '📊';
+}
 function delImg(i){ cImgs.splice(i,1); renderImgs(); }
-function openLb(src){ document.getElementById('lbImg').src=src; document.getElementById('lb').classList.add('open'); }
+function openLb(src){ document.getElementById('lbImg').src = src; document.getElementById('lb').classList.add('open'); }
 function closeLb(){ document.getElementById('lb').classList.remove('open'); }
 
 // ══════════════════════════════════════
 // STATS
 // ══════════════════════════════════════
 function renderStats(){
-  const hero=document.getElementById('statsHero'), charts=document.getElementById('statsCharts'), brk=document.getElementById('statsBreak');
-  if(!trades.length){ hero.innerHTML=`<div style="color:var(--text3);padding:32px;grid-column:1/-1">${t('stats_no')}</div>`; charts.innerHTML=''; brk.innerHTML=''; return; }
-  const wins=trades.filter(x=>x.outcome==='Win').length, loss=trades.filter(x=>x.outcome==='Loss').length, tot=trades.length;
-  const wr=tot?Math.round(wins/tot*100):0;
-  const avgRR=tot?(trades.reduce((s,x)=>s+(parseFloat(x.rr)||0),0)/tot).toFixed(1):0;
-  const plan=tot?Math.round(trades.filter(x=>x.plan).length/tot*100):0;
-  const pnl=trades.reduce((s,x)=>s+(parseFloat(x.pnlUsd)||0),0);
-  // avg duration
-  const withDur=trades.filter(x=>x.dur); let avgDur='–';
-  if(withDur.length){ const mins=withDur.map(x=>{ const m=x.dur.match(/(\d+)h\s*(\d+)m/); const m2=x.dur.match(/(\d+)m/); return m?parseInt(m[1])*60+parseInt(m[2]):(m2?parseInt(m2[1]):0); }); const avg=Math.round(mins.reduce((a,b)=>a+b,0)/mins.length); avgDur=avg>=60?`${Math.floor(avg/60)}h ${avg%60}m`:`${avg}m`; }
-  hero.innerHTML=`
+  const hero = document.getElementById('statsHero');
+  const charts = document.getElementById('statsCharts');
+  const brk = document.getElementById('statsBreak');
+
+  if(!trades.length){
+    hero.innerHTML = `<div style="color:var(--text3);padding:32px;grid-column:1/-1">${t('stats_no')}</div>`;
+    charts.innerHTML = ''; brk.innerHTML = ''; return;
+  }
+
+  const wins = trades.filter(x => x.outcome==='Win').length;
+  const loss = trades.filter(x => x.outcome==='Loss').length;
+  const tot = trades.length;
+  const wr = tot ? Math.round(wins/tot*100) : 0;
+  const avgRR = tot ? (trades.reduce((s,x) => s+(parseFloat(x.rr)||0), 0)/tot).toFixed(1) : 0;
+  const planPct = tot ? Math.round(trades.filter(x=>x.plan).length/tot*100) : 0;
+  const pnl = trades.reduce((s,x) => s+(parseFloat(x.pnlUsd)||0), 0);
+
+  // avg duration in minutes
+  const withDur = trades.filter(x => x.dur);
+  let avgDur = '–';
+  if(withDur.length){
+    const toMin = s => {
+      const mh = s.match(/(\d+)h\s*(\d+)m/);
+      if(mh) return parseInt(mh[1])*60 + parseInt(mh[2]);
+      const mm = s.match(/(\d+)m/);
+      return mm ? parseInt(mm[1]) : 0;
+    };
+    const avg = Math.round(withDur.reduce((s,x) => s+toMin(x.dur), 0) / withDur.length);
+    avgDur = avg >= 60 ? `${Math.floor(avg/60)}h ${avg%60}m` : `${avg}m`;
+  }
+
+  hero.innerHTML = `
     <div class="h-card gc"><div class="h-val g">${wr}%</div><div class="h-lbl">${t('stats_wr')}</div></div>
     <div class="h-card ac"><div class="h-val a">${tot}</div><div class="h-lbl">${t('stats_tot')}</div></div>
     <div class="h-card gc"><div class="h-val g">${wins}</div><div class="h-lbl">${t('stats_wins')}</div></div>
     <div class="h-card rc"><div class="h-val r">${loss}</div><div class="h-lbl">${t('stats_loss')}</div></div>
     <div class="h-card ac"><div class="h-val a">1:${avgRR}</div><div class="h-lbl">${t('stats_rr')}</div></div>
-    <div class="h-card pc"><div class="h-val p">${plan}%</div><div class="h-lbl">${t('stats_plan')}</div></div>
-    <div class="h-card ${pnl>=0?'gc':'rc'}"><div class="h-val ${pnl>=0?'g':'r'}">$${Math.round(pnl).toLocaleString()}</div><div class="h-lbl">${t('stats_pnl')}</div></div>
+    <div class="h-card pc"><div class="h-val p">${planPct}%</div><div class="h-lbl">${t('stats_plan')}</div></div>
+    <div class="h-card ${pnl>=0?'gc':'rc'}"><div class="h-val ${pnl>=0?'g':'r'}">${pnl>=0?'+':''}$${Math.abs(Math.round(pnl)).toLocaleString()}</div><div class="h-lbl">${t('stats_pnl')}</div></div>
     <div class="h-card oc"><div class="h-val o">${avgDur}</div><div class="h-lbl">${t('stats_dur')}</div></div>`;
+
   // by instrument
-  const byI={}; trades.forEach(x=>{ if(!x.instr)return; if(!byI[x.instr])byI[x.instr]={w:0,t:0,pnl:0}; byI[x.instr].t++; if(x.outcome==='Win')byI[x.instr].w++; byI[x.instr].pnl+=(parseFloat(x.pnlUsd)||0); });
-  const iRows=Object.entries(byI).sort((a,b)=>b[1].t-a[1].t).map(([p,d])=>{
-    const wr=Math.round(d.w/d.t*100), pnl=Math.round(d.pnl);
-    return `<tr><td><strong>${p}</strong></td><td>${d.t}</td><td style="color:var(--green)">${d.w}</td><td style="color:var(--red)">${d.t-d.w}</td><td style="color:${wr>=50?'var(--green)':'var(--red)'}">${wr}%</td><td style="color:${pnl>=0?'var(--green)':'var(--red)'}">${pnl>=0?'+':''}$${pnl.toLocaleString()}</td></tr>`;
+  const byI = {};
+  trades.forEach(x => {
+    if(!x.instr) return;
+    if(!byI[x.instr]) byI[x.instr] = {w:0, t:0, pnl:0};
+    byI[x.instr].t++;
+    if(x.outcome==='Win') byI[x.instr].w++;
+    byI[x.instr].pnl += (parseFloat(x.pnlUsd)||0);
+  });
+  const iRows = Object.entries(byI)
+    .sort((a,b) => b[1].t - a[1].t)
+    .map(([p,d]) => {
+      const iwr = Math.round(d.w/d.t*100);
+      const ipnl = Math.round(d.pnl);
+      return `<tr>
+        <td><strong>${p}</strong></td>
+        <td>${d.t}</td>
+        <td style="color:var(--green)">${d.w}</td>
+        <td style="color:var(--red)">${d.t-d.w}</td>
+        <td style="color:${iwr>=50?'var(--green)':'var(--red)'}">${iwr}%</td>
+        <td style="color:${ipnl>=0?'var(--green)':'var(--red)'}">${ipnl>=0?'+':''}$${Math.abs(ipnl).toLocaleString()}</td>
+      </tr>`;
+    }).join('');
+
+  // by day — match day name from stored trade against current lang days
+  const days = t('days').slice(0,5);
+  const byD = {}; days.forEach(d => byD[d] = {w:0, t:0});
+  trades.forEach(x => {
+    // try all 3 languages day lookup for stored trades
+    let idx = -1;
+    ['uk','ru','en'].some(l => { const i = T[l].days.indexOf(x.day); if(i>=0){ idx=i; return true; } });
+    if(idx >= 0 && idx < 5){
+      byD[days[idx]].t++;
+      if(x.outcome==='Win') byD[days[idx]].w++;
+    }
+  });
+  const maxD = Math.max(...Object.values(byD).map(d=>d.t)) || 1;
+  const bars = days.map(d => {
+    const data = byD[d];
+    const h = Math.round(data.t/maxD*60);
+    const cl = data.t===0 ? 'neu' : data.w >= data.t/2 ? 'pos' : 'neg';
+    return `<div class="bar-it"><div class="bar ${cl}" style="height:${h||3}px"></div><div class="bl2">${d.slice(0,2)}</div></div>`;
   }).join('');
-  // by day
-  const days=t('days').slice(0,5);
-  const byD={}; days.forEach(d=>byD[d]={w:0,t:0});
-  trades.forEach(x=>{ const i=t('days').indexOf(x.day); if(i>=0&&i<5){ byD[days[i]].t++; if(x.outcome==='Win')byD[days[i]].w++; } });
-  const maxD=Math.max(...Object.values(byD).map(d=>d.t))||1;
-  const bars=days.map(d=>{ const data=byD[d]; const h=Math.round(data.t/maxD*60); const cl=data.t===0?'neu':data.w>=data.t/2?'pos':'neg'; return `<div class="bar-it"><div class="bar ${cl}" style="height:${h||3}px"></div><div class="bl2">${d.slice(0,2)}</div></div>`; }).join('');
-  charts.innerHTML=`
+
+  charts.innerHTML = `
     <div class="mc"><div class="mc-title">${t('stats_byday')}</div><div class="bar-ch">${bars}</div></div>
-    <div class="mc"><div class="mc-title">${t('stats_wl')}</div><div class="pie-row"><div class="pie-leg">
-      <div class="pie-li"><div class="pie-dot" style="background:var(--green)"></div>${wins} Win (${wr}%)</div>
-      <div class="pie-li"><div class="pie-dot" style="background:var(--red)"></div>${loss} Loss</div>
-      <div class="pie-li"><div class="pie-dot" style="background:var(--orange)"></div>${tot-wins-loss} BE</div>
-    </div><canvas id="pieC" width="76" height="76"></canvas></div></div>`;
-  drawPie(wins,loss,tot-wins-loss);
-  brk.innerHTML=`<div class="mc"><div class="mc-title">${t('stats_bypair')}</div><table class="ttable" style="min-width:auto"><thead><tr><th>${t('sc_pair')}</th><th>${t('sc_tot')}</th><th>${t('sc_win')}</th><th>${t('sc_loss')}</th><th>${t('sc_wr')}</th><th>${t('sc_pnl')}</th></tr></thead><tbody>${iRows}</tbody></table></div>`;
+    <div class="mc"><div class="mc-title">${t('stats_wl')}</div>
+      <div class="pie-row">
+        <div class="pie-leg">
+          <div class="pie-li"><div class="pie-dot" style="background:var(--green)"></div>${wins} Win (${wr}%)</div>
+          <div class="pie-li"><div class="pie-dot" style="background:var(--red)"></div>${loss} Loss</div>
+          <div class="pie-li"><div class="pie-dot" style="background:var(--orange)"></div>${tot-wins-loss} BE</div>
+        </div>
+        <canvas id="pieC" width="76" height="76"></canvas>
+      </div>
+    </div>`;
+  drawPie(wins, loss, tot-wins-loss);
+
+  brk.innerHTML = `
+    <div class="mc">
+      <div class="mc-title">${t('stats_bypair')}</div>
+      <table class="ttable" style="min-width:auto">
+        <thead><tr>
+          <th>${t('sc_pair')}</th><th>${t('sc_tot')}</th>
+          <th>${t('sc_win')}</th><th>${t('sc_loss')}</th>
+          <th>${t('sc_wr')}</th><th>${t('sc_pnl')}</th>
+        </tr></thead>
+        <tbody>${iRows}</tbody>
+      </table>
+    </div>`;
 }
 
 function drawPie(w,l,b){
-  const c=document.getElementById('pieC'); if(!c)return;
-  const ctx=c.getContext('2d'), tot=w+l+b||1; let s=-Math.PI/2;
-  [[w,'#00cc6a'],[l,'#ff3860'],[b,'#ff9500']].forEach(([v,col])=>{ const a=(v/tot)*Math.PI*2; ctx.beginPath(); ctx.moveTo(38,38); ctx.arc(38,38,34,s,s+a); ctx.fillStyle=col; ctx.fill(); s+=a; });
-  ctx.beginPath(); ctx.arc(38,38,18,0,Math.PI*2); ctx.fillStyle=getComputedStyle(document.documentElement).getPropertyValue('--bg2').trim(); ctx.fill();
+  const c = document.getElementById('pieC'); if(!c) return;
+  const ctx = c.getContext('2d');
+  const tot = w+l+b || 1;
+  let s = -Math.PI/2;
+  [[w,'#00cc6a'],[l,'#ff3860'],[b,'#ff9500']].forEach(([v,col]) => {
+    const a = (v/tot)*Math.PI*2;
+    ctx.beginPath(); ctx.moveTo(38,38);
+    ctx.arc(38,38,34,s,s+a);
+    ctx.fillStyle = col; ctx.fill();
+    s += a;
+  });
+  ctx.beginPath(); ctx.arc(38,38,18,0,Math.PI*2);
+  ctx.fillStyle = getComputedStyle(document.documentElement).getPropertyValue('--bg2').trim();
+  ctx.fill();
 }
 
 // ══════════════════════════════════════
-// TOAST / DRAG / KB
+// TOAST
 // ══════════════════════════════════════
-function toast(msg,type=''){
-  const el=document.getElementById('toast'); el.textContent=msg; el.className='toast '+type; el.classList.add('show');
-  setTimeout(()=>el.classList.remove('show'),2400);
+function toast(msg, type=''){
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.className = 'toast ' + type;
+  el.classList.add('show');
+  setTimeout(() => el.classList.remove('show'), 2400);
 }
 
-document.addEventListener('DOMContentLoaded',()=>{
-  const dz=document.querySelector('.upload-z'); if(!dz)return;
-  dz.addEventListener('dragover',e=>{ e.preventDefault(); dz.style.borderColor='var(--accent)'; });
-  dz.addEventListener('dragleave',()=>dz.style.borderColor='');
-  dz.addEventListener('drop',e=>{ e.preventDefault(); dz.style.borderColor=''; Array.from(e.dataTransfer.files).filter(f=>f.type.startsWith('image/')).forEach(f=>{ const r=new FileReader(); r.onload=ev=>{ cImgs.push({src:ev.target.result,name:f.name}); renderImgs(); }; r.readAsDataURL(f); }); });
+// ══════════════════════════════════════
+// DRAG & DROP + KEYBOARD
+// ══════════════════════════════════════
+document.addEventListener('DOMContentLoaded', () => {
+  const dz = document.querySelector('.upload-z');
+  if(dz){
+    dz.addEventListener('dragover', e => { e.preventDefault(); dz.style.borderColor='var(--accent)'; });
+    dz.addEventListener('dragleave', () => dz.style.borderColor = '');
+    dz.addEventListener('drop', e => {
+      e.preventDefault(); dz.style.borderColor = '';
+      Array.from(e.dataTransfer.files)
+        .filter(f => f.type.startsWith('image/'))
+        .forEach(f => {
+          const r = new FileReader();
+          r.onload = ev => { cImgs.push({src: ev.target.result, name: f.name}); renderImgs(); };
+          r.readAsDataURL(f);
+        });
+    });
+  }
 });
 
-document.addEventListener('keydown',e=>{
-  if(e.key==='Escape') closeLb();
-  if((e.ctrlKey||e.metaKey)&&e.key==='s'){ e.preventDefault(); saveTrade(); }
+document.addEventListener('keydown', e => {
+  if(e.key === 'Escape') closeLb();
+  if((e.ctrlKey||e.metaKey) && e.key === 's'){ e.preventDefault(); saveTrade(); }
 });
 
 init();
